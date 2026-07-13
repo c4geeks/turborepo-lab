@@ -19,7 +19,9 @@ jobs:
           # clone makes turbo treat every package as changed.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
+      # v6 self-installer currently crashes switching pnpm to the packageManager
+      # version ("Cannot use .in. operator to search for .integrity."); v4 works.
+      - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v6
         with:
