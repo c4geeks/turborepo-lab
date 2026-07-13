@@ -34,3 +34,5 @@ export function buildApp(): FastifyInstance {
 
   return app;
 }
+
+// CI cache demo: cold run marker
