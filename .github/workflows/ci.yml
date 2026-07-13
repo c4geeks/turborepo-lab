@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # On pushes to main, main...HEAD is an empty range, so compare against
+      # the commit that main pointed at before this push instead.
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # --affected needs the base commit in the checkout; a too-shallow
+          # clone makes turbo treat every package as changed.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Emulates the Turborepo remote cache API on localhost, backed by the
+      # GitHub Actions cache. No cache server or Vercel account required.
+      - name: Turborepo remote cache (GitHub Actions cache backend)
+        uses: rharkor/caching-for-turbo@v2
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build, type-check and test affected packages
+        run: pnpm turbo run build check-types test --affected
+
+  docker:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [api, worker]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build ${{ matrix.app }} image
+        run: docker build -f apps/${{ matrix.app }}/Dockerfile -t ${{ matrix.app }}:${{ github.sha }} .
